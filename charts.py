@@ -105,6 +105,27 @@ def price_chart(closes: pd.Series, title: str = "S&P 500 - daily close") -> go.F
     return _layout(fig, title, height=380, yfmt=",.0f", range_buttons=False)
 
 
+PALETTE = [BLUE, ORANGE, AQUA, YELLOW, "#d55181", "#0ca30c", "#9085e9", "#e66767"]
+
+
+def rebased_chart(closes: pd.DataFrame, names: dict[str, str]) -> go.Figure:
+    """Prices rebased to 100 at the start of the window, one line per ticker."""
+    fig = go.Figure()
+    for i, col in enumerate(closes.columns[:8]):  # at most 8 distinct colours
+        s = closes[col].dropna()
+        if s.empty:
+            continue
+        rebased = s / s.iloc[0] * 100
+        color = PALETTE[i]
+        fig.add_trace(go.Scatter(x=rebased.index, y=rebased, name=names.get(col, col),
+                                 line=dict(color=color, width=2),
+                                 hovertemplate="%{y:.1f}"))
+        _end_label(fig, rebased, names.get(col, col), color, ".0f")
+    fig.add_hline(y=100, line=dict(color=MUTED, width=1, dash="dash"))
+    return _layout(fig, "Performance, rebased to 100", height=420, yfmt=".0f",
+                   range_buttons=False)
+
+
 # --------------------------------------------------------------------------
 # Mini-project B
 # --------------------------------------------------------------------------

@@ -142,20 +142,71 @@ def _dedupe_key(headline: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", headline.lower()).strip()[:60]
 
 
+# Pictograms drawn in a 100x100 box (white strokes), one per category.
+_ICONS = {
+    "Oil": '<path d="M50 8 C50 8 20 46 20 64 a30 30 0 0 0 60 0 C80 46 50 8 50 8z"/>'
+           '<path d="M36 66 a14 14 0 0 0 14 14"/>',
+    "Rates": '<path d="M10 34 L50 10 L90 34 Z"/><path d="M14 34 H86"/>'
+             '<path d="M22 40 V76 M40 40 V76 M60 40 V76 M78 40 V76"/><path d="M10 84 H90"/>',
+    "Volatility": '<path d="M6 60 L22 60 L30 30 L42 82 L54 18 L64 70 L72 48 L94 48"/>',
+    "FX": '<path d="M14 36 H82 M68 22 L84 36 L68 50"/><path d="M86 66 H18 M32 52 L16 66 L32 80"/>',
+    "Metals": '<path d="M8 82 L18 62 H46 L54 82 Z"/><path d="M46 82 L56 62 H84 L92 82 Z"/>'
+              '<path d="M28 60 L38 40 H66 L74 60"/>',
+    "Equities": '<path d="M10 88 H92"/><path d="M20 70 V82 M20 64 V58"/><rect x="16" y="64" width="8" height="10"/>'
+                '<rect x="38" y="50" width="8" height="18"/><path d="M42 44 V50 M42 68 V76"/>'
+                '<rect x="60" y="34" width="8" height="18"/><path d="M64 26 V34 M64 52 V60"/>'
+                '<path d="M14 54 L42 38 L64 22 L88 12"/>',
+    "Credit": '<path d="M50 8 L84 20 V48 C84 70 68 84 50 92 C32 84 16 70 16 48 V20 Z"/>'
+              '<path d="M36 50 L46 60 L66 38"/>',
+    "Global": '<circle cx="50" cy="50" r="40"/><ellipse cx="50" cy="50" rx="18" ry="40"/>'
+              '<path d="M10 50 H90 M16 30 H84 M16 70 H84"/>',
+    "Markets": '<path d="M10 88 H92 M10 88 V10"/><path d="M14 70 L34 52 L50 60 L70 32 L90 22"/>',
+}
+
+
 def placeholder_image(category: str, color: str) -> str:
-    """SVG gradient in the category colour, as a data URI."""
+    """Illustration for dispatches without a photo: category gradient + pictogram, as a data URI."""
+    icon = _ICONS.get(category, _ICONS["Markets"])
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">'
-        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{color}"/><stop offset="1" stop-color="#0E1117"/>'
-        "</linearGradient></defs>"
-        '<rect width="640" height="360" fill="url(#g)"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0" stop-color="{color}"/><stop offset="1" stop-color="#0d0d0d"/>'
+        '</linearGradient></defs>'
+        '<rect width="640" height="360" fill="url(#g)"/>'
+        '<g stroke="#ffffff" stroke-opacity="0.07" stroke-width="1">'
+        + "".join(f'<path d="M0 {y} H640"/>' for y in range(40, 360, 40))
+        + "</g>"
+        '<g transform="translate(220 80) scale(2)" fill="none" stroke="#ffffff" '
+        'stroke-opacity="0.9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'
+        f"{icon}</g></svg>"
     )
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
 def _is_logo(url: str) -> bool:
     return not url or "logo" in url.lower()
+
+
+def inline_photo(url: str, max_bytes: int = 600_000) -> str | None:
+    """Download an article photo server-side and return it as a data URI.
+
+    Some publishers (CNBC) refuse to show their images when they are embedded in
+    another site, so the browser cannot load the URL directly. Returns None on failure.
+    """
+    if not url or url.startswith("data:"):
+        return url or None
+    # CNBC serves resized images: ask for a card-sized one instead of 1920x1080
+    url = re.sub(r"([?&])w=\d+&h=\d+", r"\1w=640&h=360", url)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            kind = resp.headers.get_content_type()
+            data = resp.read(max_bytes + 1)
+    except Exception:
+        return None
+    if not kind.startswith("image/") or len(data) > max_bytes:
+        return None
+    return f"data:{kind};base64," + base64.b64encode(data).decode()
 
 
 # --------------------------------------------------------------------------
