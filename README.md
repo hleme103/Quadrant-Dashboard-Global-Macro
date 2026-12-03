@@ -44,9 +44,9 @@ Mini-project A (S&P 500 monitor) is the *Equity-Treasury* page of the app
 
 1. On [share.streamlit.io](https://share.streamlit.io), sign in with GitHub, click
    **Create app**, pick this repository, branch `main`, main file `app.py`.
-2. In **Advanced settings**, choose **Python 3.10** (the version the app is tested
-   with; `requirements.txt` pins the same packages as `uv.lock`) and paste the keys
-   as secrets:
+2. In **Advanced settings**, choose **Python 3.11** (the oldest version Community
+   Cloud offers; the app is tested on 3.10 locally and on 3.11 with the exact packages
+   pinned in `requirements.txt` / `uv.lock`) and paste the keys as secrets:
    ```toml
    FINNHUB_KEY = "..."
    ANTHROPIC_API_KEY = "..."   # optional
