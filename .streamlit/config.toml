@@ -8,3 +8,6 @@ font = "sans serif"
 
 [server]
 headless = true
+# OneDrive folders do not send file-change events: poll instead, and rerun on save
+fileWatcherType = "poll"
+runOnSave = true

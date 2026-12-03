@@ -1,25 +1,30 @@
 """Mini-project B - Session 5 - Equity-Treasury path.
 
 Loads equity and US Treasury daily closes, computes log returns, and saves
-the three target pictures:
+the three target pictures in figures/:
     cum_log_returns.png   - Figure 1: cumulative log returns
     drawdowns.png         - Figure 2: cumulative log returns + drawdowns
     rolling_metrics.png   - Figure 3: rolling return / vol / correlation
 
 The functions below are also used by the Streamlit app (app.py).
 
-Run with:
-    uv run python mini_project_b.py          # yfinance ES=F / ZN=F from 2000-09 (handout rebuild)
-    uv run python mini_project_b.py --csv    # course file es_zn_closes.csv from 1994
+Run with (from the project folder):
+    uv run python course/mini_project_b.py          # yfinance ES=F / ZN=F from 2000-09 (handout rebuild)
+    uv run python course/mini_project_b.py --csv    # course file data/es_zn_closes.csv from 1994
 """
 
 import sys
+from pathlib import Path
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yfinance as yf
+
+ROOT = Path(__file__).resolve().parent.parent  # project root
+COURSE_CSV = ROOT / "data" / "es_zn_closes.csv"
+FIGURES_DIR = ROOT / "figures"
 
 LABELS = {"equity": "S&P 500", "treasury": "US Treasuries"}
 WINDOWS = [("1y", 252), ("3y", 3 * 252), ("10y", 10 * 252)]
@@ -28,7 +33,7 @@ WINDOWS = [("1y", 252), ("3y", 3 * 252), ("10y", 10 * 252)]
 def load_prices(use_csv: bool) -> pd.DataFrame:
     """Daily closes with two columns: equity, treasury."""
     if use_csv:
-        return pd.read_csv("es_zn_closes.csv", parse_dates=["Date"], index_col="Date")
+        return pd.read_csv(COURSE_CSV, parse_dates=["Date"], index_col="Date")
     prices = yf.download(
         ["ES=F", "ZN=F"], start="2000-09-01", progress=False, auto_adjust=True
     )["Close"].dropna()
@@ -132,10 +137,11 @@ def main() -> None:
     print(f"Log returns: {len(log_returns)} days, {first:%Y-%m-%d} -> {last:%Y-%m-%d}")
     print(summary_stats(log_returns, cumulative, drawdowns).round(3))
 
-    fig_cumulative(cumulative).savefig("cum_log_returns.png")
-    fig_drawdowns(cumulative, drawdowns).savefig("drawdowns.png")
-    fig_rolling(log_returns).savefig("rolling_metrics.png")
-    print("Saved: cum_log_returns.png, drawdowns.png, rolling_metrics.png")
+    FIGURES_DIR.mkdir(exist_ok=True)
+    fig_cumulative(cumulative).savefig(FIGURES_DIR / "cum_log_returns.png")
+    fig_drawdowns(cumulative, drawdowns).savefig(FIGURES_DIR / "drawdowns.png")
+    fig_rolling(log_returns).savefig(FIGURES_DIR / "rolling_metrics.png")
+    print("Saved in figures/: cum_log_returns.png, drawdowns.png, rolling_metrics.png")
 
 
 if __name__ == "__main__":

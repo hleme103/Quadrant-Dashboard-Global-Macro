@@ -50,7 +50,7 @@ def ticker_tape() -> tuple[str, int]:
         "symbols": [{"proName": s, "title": t} for s, t in TICKER_TAPE],
         "showSymbolLogo": True, "isTransparent": True, "displayMode": "adaptive",
         "colorTheme": "dark", "locale": "en",
-    }, 76)
+    }, 56)
 
 
 def advanced_chart(symbol: str = "FOREXCOM:SPXUSD", height: int = 560) -> tuple[str, int]:

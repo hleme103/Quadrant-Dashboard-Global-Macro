@@ -26,8 +26,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).parent
-FINNHUB_URL = "https://finnhub.io/api/v1/news?category=general&token={key}"
+ROOT = Path(__file__).resolve().parent.parent  # project root
+FINNHUB_URL = "https://finnhub.io/api/v1/news?category={category}&token={key}"
 NOTE_MODEL = "claude-haiku-5-5"  # current Haiku: fast and cheap for a short note
 
 
@@ -65,6 +65,12 @@ def has_claude_key() -> bool:
 TRUSTED_SOURCES = (
     "reuters", "bloomberg", "cnbc", "financial times", "ft.com", "wsj", "wall street journal",
     "marketwatch", "barron", "economist", "associated press", "ap news", "nikkei", "axios",
+    # leading national business press, used by the world map's country feeds
+    "globe and mail", "financial post", "handelsblatt", "les echos", "le monde",
+    "il sole 24 ore", "expansión", "expansion", "el financiero", "valor", "economic times",
+    "business standard", "livemint", "mint", "caixin", "south china morning post", "scmp",
+    "yonhap", "korea herald", "japan times", "straits times", "business day",
+    "australian financial review", "afr", "swissinfo", "neue zürcher", "nzz",
 )
 MACRO_KEYWORDS = (
     "fed", "fomc", "powell", "ecb", "lagarde", "boj", "central bank", "inflation", "cpi", "pce",
@@ -130,10 +136,16 @@ def categorize(headline: str) -> tuple[str, str]:
     return DEFAULT_CATEGORY
 
 
+def is_trusted(source: str) -> bool:
+    """Whole-word match against TRUSTED_SOURCES ("afr" must not match "South Africa")."""
+    source = (source or "").lower()
+    return any(re.search(rf"(?<![a-z]){re.escape(s)}(?![a-z])", source)
+               for s in TRUSTED_SOURCES)
+
+
 def importance(item: dict) -> int:
-    source = (item.get("source") or "").lower()
     text = f"{item.get('headline', '')} {item.get('summary', '')}".lower()
-    score = 3 if any(s in source for s in TRUSTED_SOURCES) else 0
+    score = 3 if is_trusted(item.get("source")) else 0
     hits = sum(1 for k in MACRO_KEYWORDS if re.search(rf"\b{re.escape(k)}", text))
     return score + min(hits, 5)
 
@@ -212,9 +224,10 @@ def inline_photo(url: str, max_bytes: int = 600_000) -> str | None:
 # --------------------------------------------------------------------------
 # Feed
 # --------------------------------------------------------------------------
-def _fetch_finnhub(key: str) -> list[dict]:
-    req = urllib.request.Request(FINNHUB_URL.format(key=urllib.parse.quote(key)),
-                                 headers={"User-Agent": "macro-desk-monitor"})
+def _fetch_finnhub(key: str, category: str = "general") -> list[dict]:
+    """category: general | forex | crypto | merger (Finnhub market news)."""
+    url = FINNHUB_URL.format(category=category, key=urllib.parse.quote(key))
+    req = urllib.request.Request(url, headers={"User-Agent": "macro-desk-monitor"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -231,12 +244,8 @@ def fallback_feed(count: int) -> list[dict]:
     return items
 
 
-def is_trusted(source: str) -> bool:
-    source = (source or "").lower()
-    return any(s in source for s in TRUSTED_SOURCES)
-
-
-def news(count: int = 24, trusted_only: bool = False) -> list[dict]:
+def news(count: int = 24, trusted_only: bool = False,
+         categories: tuple[str, ...] = ("general",)) -> list[dict]:
     """Most important dispatches of the day: {headline, source, summary, datetime (ms), url,
     image, category, color, score}. With trusted_only, keep only recognised publishers
     (Reuters, Bloomberg, CNBC, FT, WSJ, MarketWatch...). Falls back to generic headlines
@@ -244,9 +253,13 @@ def news(count: int = 24, trusted_only: bool = False) -> list[dict]:
     key = os.environ.get("FINNHUB_KEY")
     if not key:
         return fallback_feed(min(count, len(WORLD_POOL)))
-    try:
-        raw = _fetch_finnhub(key)
-    except Exception:
+    raw = []
+    for category in categories:
+        try:
+            raw += _fetch_finnhub(key, category)
+        except Exception:
+            continue
+    if not raw:
         return fallback_feed(min(count, len(WORLD_POOL)))
 
     seen, items = set(), []
