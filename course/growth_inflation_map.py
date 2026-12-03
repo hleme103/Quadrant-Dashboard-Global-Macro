@@ -30,8 +30,8 @@ shutdown-delayed releases set by hand.
 Downloads are saved to data/prices.csv and data/releases.csv.
 
 Run with:
-    uv run python growth_inflation_map.py            # download, then compute
-    uv run python growth_inflation_map.py --offline  # reuse data/*.csv
+    uv run python course/growth_inflation_map.py            # download, then compute
+    uv run python course/growth_inflation_map.py --offline  # reuse data/*.csv
 """
 
 import sys
@@ -44,7 +44,7 @@ import pandas as pd
 import yfinance as yf
 
 START = "2000-01-01"
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 ASSETS = {
     "spx_tr": "^SP500TR",

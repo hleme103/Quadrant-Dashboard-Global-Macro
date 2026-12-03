@@ -17,9 +17,9 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-ROOT = Path(__file__).parent
-WATCHLIST_FILE = ROOT / "watchlist.json"
-ALERTS_FILE = ROOT / "alerts.json"
+ROOT = Path(__file__).resolve().parent.parent  # project root
+WATCHLIST_FILE = ROOT / "config" / "watchlist.json"
+ALERTS_FILE = ROOT / "config" / "alerts.json"
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={ids}"
 
 # ticker -> (name, group). "FRED:" tickers are yields from FRED.
@@ -33,6 +33,7 @@ UNIVERSE = {
     "^FTSE": ("FTSE 100", "Equities"),
     "^N225": ("Nikkei 225", "Equities"),
     "EEM": ("MSCI Emerging (EEM)", "Equities"),
+    "^VIX": ("VIX (S&P 500 implied vol)", "Equities"),
     # Rates
     "FRED:DGS2": ("US 2Y yield", "Rates"),
     "FRED:DGS10": ("US 10Y yield", "Rates"),
