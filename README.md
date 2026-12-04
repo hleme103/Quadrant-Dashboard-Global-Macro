@@ -33,7 +33,7 @@ uv run python course/growth_inflation_map.py --offline   # reuse data/*.csv
 | `data/` | Course file `es_zn_closes.csv` and the Map B data snapshot (`prices.csv`, `releases.csv`) |
 | `figures/` | Pictures saved by Mini-project B |
 | `config/` | Settings saved by the app: watchlist, alerts, FX pairs |
-| `docs/` | Course documents |
+| `docs/` | Course material, kept locally only (ignored by git, not published) |
 | `.streamlit/` | Theme and server settings |
 | `.env` | API keys (`FINNHUB_KEY`, optional `ANTHROPIC_API_KEY`), never committed |
 

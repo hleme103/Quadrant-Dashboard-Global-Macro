@@ -11,3 +11,6 @@ wheels/
 
 # Secrets (API keys)
 .env
+
+# Course material from the professor: kept locally, never published
+docs/
