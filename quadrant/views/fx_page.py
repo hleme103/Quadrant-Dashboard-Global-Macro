@@ -8,6 +8,7 @@ import streamlit as st
 from quadrant import charts
 from quadrant import core
 from quadrant import fx
+from quadrant import macro as mc
 from quadrant import rates as rt
 from quadrant import ui
 
@@ -202,6 +203,58 @@ def render() -> None:
     core.plot(charts.carry_scatter(pd.DataFrame(rows)))
     ui.source("Yahoo Finance (FX), FRED (policy rates). Top-right: high-yielders that "
               "gained against the dollar")
+
+    # idea 6: carry to risk
+    ui.section("Carry to risk", "carry per unit of volatility - which currencies pay best for "
+                                "the risk taken")
+    ctr = mc.carry_to_risk(closes, USD_PAIRS, policy)
+    c1, c2 = st.columns([3, 2], gap="medium")
+    with c1:
+        ratio = ctr.set_index("ccy")["ratio"]
+        fig = charts.hbar_chart(ratio, "Carry vs USD ÷ 3-month volatility", suffix="")
+        fig.update_traces(marker_color=[charts.BLUE if v >= 0 else "#e66767" for v in ratio],
+                          text=[f"{v:+.2f}" for v in ratio])
+        core.plot(fig, key="carry-risk", toolbar=False)
+    with c2:
+        top = ctr.iloc[::-1].head(3)
+        lines = "".join(f"<li><b>{r.ccy}</b>: carry {r.carry:+.2f} pp, vol {r.vol:.1f}% → "
+                        f"{r.ratio:+.2f}</li>" for r in top.itertuples())
+        st.markdown(
+            f'<div class="q-read">Holding a currency against the dollar earns the gap between '
+            f'the two policy rates (the <b>carry</b>), but exposes you to its swings (the '
+            f'<b>volatility</b>). The ratio is a simple Sharpe ratio of the carry trade: the '
+            f'higher, the more carry per unit of risk.</div><ul class="q-read">{lines}</ul>'
+            f'<div class="q-note">Negative = the currency yields less than the dollar (shorting '
+            f'it against USD earns the carry). Left out: '
+            f'{", ".join(mc.MANAGED.values())}, whose exchange rates are steered by their '
+            f'central bank, so their low day-to-day volatility hides the real devaluation '
+            f'risk. Policy rates: FRED (official for USD and EUR, monthly proxies '
+            f'elsewhere).</div>', unsafe_allow_html=True)
+
+    # idea 7: what moved the dollar
+    ui.section("What moved the dollar", "contribution of each currency to the dollar index (DXY)")
+    head, pick = st.columns([3, 2], vertical_alignment="center")
+    with head:
+        st.markdown('<div class="q-read">The DXY is a fixed basket: euro 57.6%, yen 13.6%, '
+                    'pound 11.9%, Canadian dollar 9.1%, Swedish krona 4.2%, Swiss franc 3.6%. '
+                    'Each bar is how much one currency added to or took from the index.</div>',
+                    unsafe_allow_html=True)
+    window = pick.segmented_control("Period", ["1W", "1M", "3M", "YTD", "1Y"], default="1M",
+                                    key="dxy_window", label_visibility="collapsed") or "1M"
+    end = closes.index[-1]
+    start = {"1W": end - pd.DateOffset(weeks=1), "1M": end - pd.DateOffset(months=1),
+             "3M": end - pd.DateOffset(months=3), "YTD": pd.Timestamp(end.year - 1, 12, 31),
+             "1Y": end - pd.DateOffset(years=1)}[window]
+    parts = mc.dxy_contributions(closes, start)
+    core.plot(charts.waterfall_chart(parts, "Dollar index", f"Dollar index move over {window}, "
+                                     "split by currency (%)"), key="dxy-waterfall", toolbar=False)
+    ui.source("Yahoo Finance (FX); ICE US Dollar Index weights. Log contributions, they add up "
+              "to the index move")
+
+    # COT
+    ui.section("Positioning: currency futures (COT)", "speculators' bets against the dollar")
+    core.cot_block("FX", "fx", note="For currency futures, long = long the currency against "
+                   "the US dollar (long yen futures = betting the yen rises).")
 
 
 render()
