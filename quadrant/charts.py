@@ -476,3 +476,72 @@ def prints_chart(periods: list[str], values: list[float], unit: str = "%") -> go
     fig.update_yaxes(visible=False, range=[lo - (hi - lo) * 0.05, hi + (hi - lo) * 0.2],
                      fixedrange=True)
     return fig
+
+
+# --------------------------------------------------------------------------
+# Macro blocks: category ribbon, waterfall, positioning history
+# --------------------------------------------------------------------------
+CURVE_REGIME_COLORS = {"Bull steepener": AQUA, "Bull flattener": BLUE,
+                       "Bear steepener": ORANGE, "Bear flattener": YELLOW}
+
+
+def category_ribbon(labels: pd.Series, colors: dict[str, str], years: int = 2) -> go.Figure:
+    """One colour strip through time for a categorical daily series."""
+    run_id = labels.ne(labels.shift()).cumsum()
+    dates = labels.index.to_series()
+    runs = pd.DataFrame({"label": labels.groupby(run_id).first(),
+                         "start": dates.groupby(run_id.values).first().values,
+                         "end": dates.groupby(run_id.values).last().values})
+    fig = go.Figure()
+    for name, color in colors.items():
+        r = runs[runs["label"] == name]
+        width = (r["end"] - r["start"] + pd.Timedelta(days=1)).dt.total_seconds() * 1000
+        fig.add_trace(go.Bar(
+            base=r["start"], x=width, y=["x"] * len(r), orientation="h", name=name,
+            marker=dict(color=color, line=dict(width=0)),
+            customdata=np.stack([r["start"].dt.strftime("%d %b %Y"),
+                                 r["end"].dt.strftime("%d %b %Y")], axis=-1),
+            hovertemplate=f"<b>{name}</b><br>%{{customdata[0]}} → %{{customdata[1]}}<extra></extra>"))
+    end = runs["end"].max() + pd.Timedelta(days=5)
+    fig.update_layout(barmode="overlay", height=150, bargap=0.05, paper_bgcolor=SURFACE,
+                      plot_bgcolor=SURFACE, margin=dict(l=10, r=10, t=36, b=26),
+                      font=dict(family=FONT, color=INK_2), hovermode="closest",
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0,
+                                  font=dict(color=INK_2), bgcolor="rgba(0,0,0,0)"),
+                      hoverlabel=dict(bgcolor=PAGE, bordercolor=BASELINE,
+                                      font=dict(color=INK, family=FONT)))
+    fig.update_xaxes(type="date", showgrid=False, tickfont=dict(color=MUTED),
+                     range=[end - pd.DateOffset(years=years), end])
+    fig.update_yaxes(visible=False, fixedrange=True)
+    return fig
+
+
+def waterfall_chart(parts: pd.Series, total_label: str, title: str) -> go.Figure:
+    """Contributions (in %) adding up to a total."""
+    fig = go.Figure(go.Waterfall(
+        x=list(parts.index) + [total_label], y=list(parts.values) + [parts.sum()],
+        measure=["relative"] * len(parts) + ["total"],
+        text=[f"{v:+.2f}%" for v in parts.values] + [f"{parts.sum():+.2f}%"],
+        textposition="outside", textfont=dict(color=INK, size=11), cliponaxis=False,
+        increasing=dict(marker=dict(color=BLUE)), decreasing=dict(marker=dict(color="#e66767")),
+        totals=dict(marker=dict(color=INK_2)), connector=dict(line=dict(color=BASELINE, width=1)),
+        hovertemplate="%{x}: %{y:+.2f}%<extra></extra>"))
+    fig = _layout(fig, title, height=340, yfmt="+.1f", range_buttons=False)
+    fig.update_layout(hovermode="closest", showlegend=False, margin=dict(l=48, r=24, t=56, b=40))
+    fig.update_yaxes(ticksuffix="%", showspikes=False, rangemode="tozero")
+    fig.update_xaxes(showspikes=False, tickfont=dict(color=INK_2))
+    return fig
+
+
+def positioning_chart(history: pd.DataFrame, label: str) -> go.Figure:
+    """Weekly net positions of leveraged funds and asset managers for one contract."""
+    fig = go.Figure()
+    for col, name, color in [("lev_net", "Leveraged funds", ORANGE),
+                             ("am_net", "Asset managers", BLUE)]:
+        s = history.set_index("date")[col]
+        fig.add_trace(go.Scatter(x=s.index, y=s, name=name, line=dict(color=color, width=2),
+                                 hovertemplate="%{y:,.0f} contracts"))
+        _end_label(fig, s, name, color, ",.0f")
+    _zero_line(fig)
+    return _layout(fig, f"{label}: net futures positions (contracts, weekly)", height=340,
+                   yfmt=",.0f", range_buttons=False)

@@ -252,6 +252,24 @@ a {{ color: {BLUE}; }}
 [class*="st-key-fx_pick"] [data-testid="stPills"] button, .st-key-fx_pick button {{
   font-family:'JetBrains Mono', monospace; }}
 
+/* COT range gauge */
+.q-cot-name {{ font-family:'Inter', sans-serif; color:{INK}; font-weight:600; }}
+.q-range-cell {{ min-width:170px; }}
+.q-range {{ position:relative; height:6px; border-radius:3px; margin:6px 0 4px 0;
+  background: linear-gradient(90deg, #e66767 0%, #3a3a37 50%, {BLUE} 100%); opacity:.85; }}
+.q-range-dot {{ position:absolute; top:-4px; width:14px; height:14px; margin-left:-7px;
+  border-radius:50%; background:{INK}; border:2px solid {SURFACE}; }}
+.q-range-lbl {{ display:flex; justify-content:space-between; font-size:0.64rem; color:{MUTED}; }}
+.q-range-lbl b {{ color:{INK}; font-size:0.72rem; }}
+/* scorecard + curve regime cards */
+.q-score {{ background:{SURFACE}; border:1px solid {BORDER}; border-radius:12px; padding:12px 14px; }}
+.q-score-name {{ color:{INK}; font-weight:600; font-size:0.88rem; }}
+.q-score-sub {{ color:{MUTED}; font-size:0.7rem; margin-bottom:6px; }}
+.q-score-val {{ font-family:'JetBrains Mono', monospace; color:{INK}; font-size:1.3rem; }}
+.q-score-prev {{ color:{MUTED}; font-size:0.74rem; font-family:'JetBrains Mono', monospace; }}
+.q-score-row {{ display:flex; justify-content:space-between; align-items:flex-end; gap:8px; }}
+.q-good {{ color:{BLUE}; }} .q-bad {{ color:{DOWN}; }}
+
 /* macro regime page */
 .q-hero {{ display:flex; gap:22px; align-items:center; padding:22px 24px; border-radius:16px;
   border:1px solid {BORDER};

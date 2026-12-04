@@ -11,7 +11,9 @@ import streamlit as st
 import yfinance as yf
 
 from quadrant import charts
+from quadrant import cot
 from quadrant import fx
+from quadrant import macro as mc
 from course import growth_inflation_map as gim
 from quadrant import markets as mk
 from course import mini_project_b as mpb
@@ -112,6 +114,60 @@ def load_fx(pairs: tuple[str, ...]) -> pd.DataFrame:
 @st.cache_data(ttl=900, show_spinner=False)
 def load_currency_news(code: str, trusted_only: bool = True) -> list[dict]:
     return fx.currency_news(code, load_news(100, trusted_only), trusted_only=trusted_only)
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Loading macro data from FRED...")
+def load_macro() -> pd.DataFrame:
+    return mc.load()
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner="Loading CFTC positioning...")
+def load_cot() -> pd.DataFrame:
+    return cot.load()
+
+
+def cot_block(groups: str | tuple[str, ...], key: str, note: str = "") -> None:
+    """COT table for one or more asset groups + net-position history of the picked contract."""
+    try:
+        data = load_cot()
+    except Exception as err:  # the CFTC site can be down: keep the page alive
+        st.info(f"CFTC data unavailable right now ({err.__class__.__name__}).")
+        return
+    groups = (groups,) if isinstance(groups, str) else groups
+    snap = pd.concat([cot.snapshot(data, g) for g in groups], ignore_index=True)
+    if snap.empty:
+        st.info("No CFTC data.")
+        return
+    rows = []
+    for r in snap.to_dict("records"):
+        pct = r["range_pct"]
+        bar = (f'<div class="q-range"><div class="q-range-dot" style="left:{pct:.0f}%"></div>'
+               f'</div><div class="q-range-lbl"><span>short</span><b>{pct:.0f}</b><span>long</span></div>')
+        rows.append(
+            f'<tr><td><b class="q-cot-name">{ui.esc(r["label"])}</b></td>'
+            f'<td class="{ui.tone(r["lev_net"])}">{r["lev_net"]:+,.0f}</td>'
+            f'<td class="{ui.tone(r["lev_pct_oi"])}">{r["lev_pct_oi"]:+.1f}%</td>'
+            f'<td class="{ui.tone(r["lev_chg"])}">{r["lev_chg"]:+,.0f}</td>'
+            f'<td class="q-range-cell">{bar}</td>'
+            f'<td class="{ui.tone(r["am_net"])}">{r["am_net"]:+,.0f}</td></tr>')
+    head = ("<tr><th>Contract</th><th>Leveraged funds net</th><th>% of open interest</th>"
+            "<th>1-week change</th><th>Position in 3-year range</th>"
+            "<th>Asset managers net</th></tr>")
+    st.markdown(f'<div class="q-table-wrap"><table class="q-table">{head}{"".join(rows)}'
+                f'</table></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="q-note">Week of {snap["date"].max():%d %b %Y} (positions as of '
+                f'Tuesday, published Friday). Net = long minus short futures contracts. '
+                f'The range dot shows where leveraged funds stand versus their own last 3 '
+                f'years: near 0 = their biggest short, near 100 = their biggest long, a sign '
+                f'of a crowded trade. {note}</div>', unsafe_allow_html=True)
+    labels = dict(zip(snap["code"], snap["label"]))
+    picked = st.pills("Contract", list(labels), default=list(labels)[0],
+                      format_func=labels.get, key=f"cot-pick-{key}",
+                      label_visibility="collapsed") or list(labels)[0]
+    plot(charts.positioning_chart(data[data["code"] == picked], labels[picked]),
+         key=f"cot-chart-{key}")
+    ui.source("CFTC Commitments of Traders, Traders in Financial Futures (futures only), "
+              "public API publicreporting.cftc.gov")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

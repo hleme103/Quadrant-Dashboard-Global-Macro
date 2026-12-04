@@ -6,6 +6,7 @@ import streamlit as st
 
 from quadrant import charts
 from quadrant import core
+from quadrant import macro as mc
 from course import growth_inflation_map as gim
 from quadrant import ui
 
@@ -109,6 +110,33 @@ def _stat_cards(boxes: pd.Series, current: str) -> str:
     return f'<div class="q-stat-grid">{"".join(cards)}</div>'
 
 
+def _scorecard() -> None:
+    """US economy scorecard: latest print, previous one, good or bad for the economy."""
+    ui.section("US economy scorecard", "latest official data vs the previous release")
+    cards = []
+    for r in mc.scorecard(core.load_macro()):
+        if r["up"] is None:
+            arrow, cls = "→", "q-flat"
+        else:
+            arrow = "↑" if r["up"] else "↓"
+            cls = "q-good" if r["up"] == r["good_if_up"] else "q-bad"
+        cards.append(
+            f'<div class="q-score"><div class="q-score-name">{r["name"]}</div>'
+            f'<div class="q-score-sub">{r["sub"]}</div>'
+            f'<div class="q-score-row"><div>'
+            f'<div class="q-score-val">{r["value"]} <span class="{cls}">{arrow}</span></div>'
+            f'<div class="q-score-prev">prev. {r["prev"]} · {pd.Timestamp(r["date"]):%b %Y}</div>'
+            f'</div>{ui.sparkline(r["trend"].tolist(), 90, 30, ui.INK_2)}</div></div>')
+    st.markdown(f'<div class="q-stat-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="q-note" style="margin-top:6px">Arrow colour: blue = good news '
+                'for the economy (e.g. unemployment down, payrolls up), red = bad news. For '
+                'inflation, higher is counted as bad news. Values are the latest vintage, '
+                'not first prints (unlike Map B).</div>', unsafe_allow_html=True)
+    ui.source("FRED - BLS payrolls (PAYEMS), unemployment (UNRATE), DOL jobless claims "
+              "(ICSA), BEA core PCE (PCEPILFE), Census retail sales (RSAFS), Fed industrial "
+              "production (INDPRO)")
+
+
 def render() -> None:
     if not core.map_b_ready():
         ui.section("Macro regime", "no data yet")
@@ -132,6 +160,9 @@ def render() -> None:
         _print_block("gdp", releases[releases["series"] == "gdp"], "gdp")
     with c2:
         _print_block("cpi", releases[releases["series"] == "cpi"], "cpi")
+
+    # 2b. The rest of the economy (idea 9)
+    _scorecard()
 
     # 3. What it has meant for markets
     name = ui.REGIMES[d["box"]][1]
