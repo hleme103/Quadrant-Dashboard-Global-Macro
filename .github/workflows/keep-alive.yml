@@ -1,7 +1,10 @@
-# Keeps the Streamlit Community Cloud app awake.
+# Keeps the Streamlit Community Cloud app awake and checks that it really works.
 # Every 5 hours a headless browser opens the app; if Streamlit put it to sleep,
-# it clicks "Yes, get this app back up!". Set the app address once in
-# GitHub > Settings > Secrets and variables > Actions > Variables: STREAMLIT_APP_URL
+# it clicks "Yes, get this app back up!", then waits for the Quadrant page.
+# The run fails (red cross) if the app address is missing, the app does not come
+# back, or the page shows a Python error.
+# Set the app address once in GitHub > Settings > Secrets and variables > Actions >
+# Variables: STREAMLIT_APP_URL
 name: Keep Streamlit app awake
 
 on:
@@ -12,20 +15,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
 jobs:
   wake:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install a headless browser
         run: |
           pip install playwright==1.48.0
           python -m playwright install --with-deps chromium
-      - name: Visit the app and wake it if asleep
+      - name: Visit the app, wake it if asleep, check it works
         env:
           APP_URL: ${{ vars.STREAMLIT_APP_URL }}
         run: python .github/scripts/wake_app.py
